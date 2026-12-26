@@ -29,6 +29,7 @@ const App = () => {
           <Route path='/products/:category/:id' element={<ProductDetails />}></Route>
           <Route path='/cart' element={<Cart />}></Route>
           <Route path='/add-address' element={<AddAddress />}></Route>
+          <Route path='/my-orders' element={<MyOrders />}></Route>
         </Routes>
       </div>
       {!isSellerPath && <Footer />}
