@@ -7,3 +7,6 @@
   --color-primary : #34e301;
   --color-primary-dull :#232622;
 }
+.no-scrollbar::-webkit-scrollbar{
+  display: none;
+}
