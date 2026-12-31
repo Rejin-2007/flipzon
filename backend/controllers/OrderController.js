@@ -2,42 +2,78 @@ import Product from '../models/Product.js';
 import Order from '../models/Order.js';
 import Stripe from 'stripe';
 import User from '../models/user.js';
+import mongoose from 'mongoose';
+import { consumeInventory, InventoryError } from '../utils/inventory.js';
 
 // Resolve Stripe when a request runs so dotenv has loaded the backend environment first.
 const getStripeClient = () => process.env.STRIPE_SECRET_KEY
     ? new Stripe(process.env.STRIPE_SECRET_KEY)
     : null;
 
+const finalizePaidStripeOrder = async (orderId, userId) => {
+    const dbSession = await mongoose.startSession();
+    let alreadyPaid = false;
+    try {
+        await dbSession.withTransaction(async () => {
+            const order = await Order.findOne({ _id: orderId, userId, paymentType: "Online" }).session(dbSession);
+            if (!order) {
+                const error = new Error("Order not found for this payment.");
+                error.statusCode = 404;
+                throw error;
+            }
+            if (order.isPaid) {
+                alreadyPaid = true;
+                return;
+            }
+
+            await consumeInventory(order.items, dbSession);
+            order.isPaid = true;
+            await order.save({ session: dbSession });
+            await User.updateOne({ _id: userId }, { $set: { cartItems: {} } }, { session: dbSession });
+        });
+    } finally {
+        await dbSession.endSession();
+    }
+    return { alreadyPaid };
+};
+
 // Place Order COD : /api/order/cod
 export const placeOrderCOD = async (req, res) => {
     try {
         const { address, items } = req.body;
         const userId = req.userId;
-        if (!address || items.length === 0) {
-            return res.json({ success: false, message: "Invalid data" });
+        if (!address || !Array.isArray(items) || items.length === 0) {
+            return res.status(400).json({ success: false, message: "Invalid order data." });
         }
 
-        // Calculate total amount
-        let amount = await items.reduce(async (acc, item) => {
-            const product = await Product.findById(item.product);
-            return (await acc) + product.offerPrice * item.quantity;
-        }, 0);
+        const dbSession = await mongoose.startSession();
+        try {
+            await dbSession.withTransaction(async () => {
+                let subtotal = 0;
+                for (const item of items) {
+                    const product = await Product.findById(item.product).session(dbSession);
+                    if (!product) throw new InventoryError("A product in your cart could not be found.");
+                    if (!Number.isInteger(Number(item.quantity)) || Number(item.quantity) < 1) {
+                        throw new InventoryError("Order contains an invalid product quantity.");
+                    }
+                    subtotal += product.offerPrice * Number(item.quantity);
+                }
+                const subtotalCents = Math.round(subtotal * 100);
+                const amount = (subtotalCents + Math.round(subtotalCents * 0.02)) / 100;
 
-        amount += Math.floor(amount * 0.02); // Tax
-
-        await Order.create({
-            userId,
-            items,
-            amount,
-            address,
-            paymentType: "COD",
-            isPaid: false
-        });
+                await consumeInventory(items, dbSession);
+                const order = new Order({ userId, items, amount, address, paymentType: "COD", isPaid: false });
+                await order.save({ session: dbSession });
+                await User.updateOne({ _id: userId }, { $set: { cartItems: {} } }, { session: dbSession });
+            });
+        } finally {
+            await dbSession.endSession();
+        }
 
         return res.json({ success: true, message: "Order placed successfully!" });
     } catch (error) {
         console.log(error.message);
-        res.json({ success: false, message: error.message });
+        res.status(error.statusCode || 500).json({ success: false, message: error.message });
     }
 }
 
@@ -52,21 +88,27 @@ export const placeOrderStripe = async (req, res) => {
         const { address, items } = req.body;
         const { origin } = req.headers;
 
-        if (!address || items.length === 0) {
-            return res.json({ success: false, message: "Invalid data" });
+        if (!address || !Array.isArray(items) || items.length === 0) {
+            return res.status(400).json({ success: false, message: "Invalid order data." });
         }
 
         let productData = [];
 
         const subtotal = await items.reduce(async (acc, item) => {
+            if (!Number.isInteger(Number(item.quantity)) || Number(item.quantity) < 1) {
+                throw new InventoryError("Order contains an invalid product quantity.");
+            }
             const product = await Product.findById(item.product);
             if (!product) throw new Error("A product in your cart could not be found.");
+            if (!product.inStock || product.quantity < Number(item.quantity)) {
+                throw new InventoryError(`${product.name} does not have enough stock for this order.`);
+            }
             productData.push({
                 name: product.name,
                 price: product.offerPrice,
-                quantity: item.quantity
+                quantity: Number(item.quantity)
             });
-            return (await acc) + product.offerPrice * item.quantity;
+            return (await acc) + product.offerPrice * Number(item.quantity);
         }, 0);
 
         const subtotalCents = Math.round(subtotal * 100);
@@ -123,7 +165,7 @@ export const placeOrderStripe = async (req, res) => {
 
     } catch (error) {
         console.log(error.message);
-        res.json({ success: false, message: error.message });
+        res.status(error.statusCode || 500).json({ success: false, message: error.message });
     }
 }
 
@@ -151,20 +193,11 @@ export const verifyStripePayment = async (req, res) => {
             return res.status(400).json({ success: false, message: "Checkout session is missing its order reference." });
         }
 
-        const order = await Order.findOneAndUpdate(
-            { _id: orderId, userId, paymentType: "Online" },
-            { isPaid: true },
-            { returnDocument: "after" }
-        );
-        if (!order) {
-            return res.status(404).json({ success: false, message: "Order not found for this payment." });
-        }
-
-        await User.findByIdAndUpdate(userId, { cartItems: {} });
-        return res.json({ success: true, message: "Payment verified", orderId: order._id });
+        await finalizePaidStripeOrder(orderId, userId);
+        return res.json({ success: true, message: "Payment verified", orderId });
     } catch (error) {
         console.error("Stripe payment verification failed:", error.message);
-        return res.status(500).json({ success: false, message: "Unable to verify Stripe payment." });
+        return res.status(error.statusCode || 500).json({ success: false, message: error.message || "Unable to verify Stripe payment." });
     }
 }
 
@@ -199,17 +232,7 @@ export const stripeWebhooks = async (req, res) => {
             console.error("Missing metadata for orderId or userId");
             return res.status(400).send("Missing metadata");
         }
-        // Update order to mark as paid
-        const updatedOrder = await Order.findOneAndUpdate(
-            { _id: orderId, userId, paymentType: "Online" },
-            { isPaid: true },
-            { returnDocument: 'after' } // return the updated document
-        );
-        if (!updatedOrder) {
-            return res.status(404).send("Order not found");
-        }
-        // Clear user's cart
-        await User.findByIdAndUpdate(userId, { cartItems: {} });
+        await finalizePaidStripeOrder(orderId, userId);
         res.status(200).json({ received: true });
     } catch (err) {
         console.error("Error handling webhook:", err.message);

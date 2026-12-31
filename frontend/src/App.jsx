@@ -24,7 +24,7 @@ function App() {
 
   return (
     <>
-      <div className="text-default min-h-screen text-gray-700 bg-white" >
+      <div className="min-h-screen bg-canvas text-body" >
         {isSellerPath ? null : <Navbar/> }
         {showUserLogin ? <Login /> : null }
         <Toaster />

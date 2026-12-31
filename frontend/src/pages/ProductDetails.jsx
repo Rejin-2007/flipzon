@@ -12,6 +12,8 @@ const ProductDetails = () => {
     const [thumbnail, setThumbnail] = useState(null);
 
     const product = products.find((item) => item._id === id);
+    const availableQuantity = Number(product?.quantity) || 0;
+    const canPurchase = Boolean(product?.inStock && availableQuantity > 0);
 
     useEffect(() => {
         if(products.length > 0){
@@ -65,6 +67,9 @@ const ProductDetails = () => {
                         <p className="text-2xl font-medium">MRP: {currency}{product.offerPrice}</p>
                         <span className="text-gray-500/70">(inclusive of all taxes)</span>
                     </div>
+                    <p className={`mt-2 font-medium ${canPurchase ? "text-stock" : "text-out-stock"}`}>
+                        {canPurchase ? `In stock: ${availableQuantity}` : "Out of stock"}
+                    </p>
 
                     <p className="text-base font-medium mt-6">About Product</p>
                     <ul className="list-disc ml-4 text-gray-500/70">
@@ -74,11 +79,11 @@ const ProductDetails = () => {
                     </ul>
 
                     <div className="flex items-center mt-10 gap-4 text-base">
-                        <button onClick={() => { addToCart(product._id); }} className="w-full py-3.5 cursor-pointer font-medium bg-gray-100 text-gray-800/80 hover:bg-gray-200 transition" >
-                            Add to Cart
+                        <button disabled={!canPurchase} onClick={() => { addToCart(product._id); }} className="w-full py-3.5 cursor-pointer font-medium bg-gray-100 text-gray-800/80 hover:bg-gray-200 transition disabled:cursor-not-allowed disabled:opacity-50" >
+                            {canPurchase ? "Add to Cart" : "Out of Stock"}
                         </button>
-                        <button onClick={() => { if (addToCart(product._id)) navigate('/cart'); }} className="w-full py-3.5 cursor-pointer font-medium bg-primary text-white hover:bg-primary-dull transition" >
-                            Buy now
+                        <button disabled={!canPurchase} onClick={() => { if (addToCart(product._id)) navigate('/cart'); }} className="w-full py-3.5 cursor-pointer font-medium bg-primary text-white hover:bg-primary-dull transition disabled:cursor-not-allowed disabled:opacity-50" >
+                            {canPurchase ? "Buy now" : "Out of Stock"}
                         </button>
                     </div>
                 </div>

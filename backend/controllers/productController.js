@@ -85,15 +85,24 @@ export const changeStock = async (req, res) => {
         const { id, quantity, inStock } = req.body;
         let update;
 
-        // Availability toggles preserve positive inventory; enabling a zero-quantity product makes one unit available.
-        // Existing quantity updates keep their original behavior for stock editor/API clients.
+        // Storefront availability is an explicit seller choice, independent of positive inventory.
         if (typeof inStock === "boolean") {
-            // Turning availability on with zero inventory needs one sellable unit to make the toggle useful.
-            update = inStock
-                ? { $set: { inStock: true }, $max: { quantity: 1 } }
-                : { inStock: false };
+            const filter = inStock ? { _id: id, quantity: { $gte: 1 } } : { _id: id };
+            const updatedProduct = await Product.findOneAndUpdate(
+                filter,
+                { inStock },
+                { returnDocument: "after" }
+            );
+            if (!updatedProduct) {
+                const exists = await Product.exists({ _id: id });
+                return res.status(exists ? 400 : 404).json({
+                    success: false,
+                    message: exists ? "Add stock quantity before enabling this product." : "Product not found",
+                });
+            }
+            return res.json({ success: true, message: "Stock Updated", product: updatedProduct });
         } else if (Number.isInteger(quantity) && quantity >= 0) {
-            update = { quantity, inStock: quantity > 0 };
+            update = quantity === 0 ? { quantity: 0, inStock: false } : { quantity };
         } else {
             return res.json({ success: false, message: "Provide a valid stock status or quantity" });
         }

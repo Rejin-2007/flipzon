@@ -15,7 +15,7 @@ const ProductCart = ({ product }) => {
           navigate(`/products/${product.category.toLowerCase()}/${product._id}`);
           scrollTo(0, 0);
         }}
-        className="border border-gray-500/40 rounded-md px-3 py-2 bg-gray-100 min-w-26 max-w-46 w-full"
+        className="border border-gray-200 rounded-md px-3 py-2 bg-white min-w-26 max-w-46 w-full"
       >
         <div className="group cursor-pointer flex items-center justify-center px-2">
           <img
@@ -25,10 +25,11 @@ const ProductCart = ({ product }) => {
           />
         </div>
         <div className="text-gray-500/60 text-sm">
-          <p>{product.category}</p>
+          <p className="text-sage">{product.category}</p>
           <p className="text-gray-700 font-medium text-lg truncate w-full">
             {product.name}
           </p>
+          <p className="mt-0.5 text-xs text-stock">In stock: {product.quantity}</p>
 
           <div className="flex items-center gap-0.5">
             {Array(5)

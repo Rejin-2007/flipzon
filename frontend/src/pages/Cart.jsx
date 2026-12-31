@@ -5,7 +5,7 @@ import toast from "react-hot-toast";
 
 const Cart = () => {
     const { products, currency, cartItems, setCartItems, removeCartItem, getCartCount, updateCartItem,
-        navigate, getCartAmount, axios, user } = useAppContext();
+        navigate, getCartAmount, axios, user, fetchProducts } = useAppContext();
 
     const [ addresses, setAddresses] = useState([]);
     const [showAddress, setShowAddress] = useState(false);
@@ -14,6 +14,12 @@ const Cart = () => {
 
     const placeOrder = async () => {
         try {
+            const unavailableItem = cartArray.find((item) =>
+                !item.inStock || item.cartQuantity > Number(item.quantity || 0)
+            );
+            if (unavailableItem) {
+                return toast.error(`${unavailableItem.name} no longer has enough stock. Update the quantity to continue.`);
+            }
             if(!selectedAddress){
                 return toast.error("Please select an address");
             }
@@ -26,6 +32,7 @@ const Cart = () => {
                 if(data.success){
                     toast.success(data.message);
                     setCartItems({});
+                    await fetchProducts();
                     navigate('/my-orders');
                 }else{
                     toast.error(data.message);
@@ -124,11 +131,19 @@ const Cart = () => {
                                 <p className="hidden md:block font-semibold">{product.name}</p>
                                 <div className="font-normal text-gray-500/70">
                                     <p>Weight: <span>{product.weight || "N/A"}</span></p>
+                                <p className={Number(product.quantity) > 0 ? "text-stock" : "text-out-stock"}>
+                                    Available: {product.quantity}
+                                </p>
                                     <div className='flex items-center'>
                                         <p>Qty:</p>
                                         <select onChange={e => updateCartItem(product._id, Number(e.target.value))}
                                              value={cartItems[product._id]} className='outline-none'>
-                                            {Array(cartItems[product._id] > 9 ? cartItems[product._id] : 9).fill('').map((_, index) => (
+                                            {cartItems[product._id] > Number(product.quantity) && (
+                                                <option value={cartItems[product._id]} disabled>
+                                                    {cartItems[product._id]} (reduce to available stock)
+                                                </option>
+                                            )}
+                                            {Array.from({ length: Number(product.quantity) || 0 }, (_, index) => (
                                                 <option key={index} value={index + 1}>{index + 1}</option>
                                             ))}
                                         </select>

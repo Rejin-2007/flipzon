@@ -5,8 +5,45 @@
 }
 
 @theme{
-    --color-primary: #4debb8;
-    --color-primary-dull: #28edae;
+    --color-canvas: #FAF8F2;
+    --color-surface: #FFFFFF;
+    --color-brand: #1E3F2B;
+    --color-primary: #E05A2B;
+    --color-primary-dull: #C94D25;
+    --color-sage: #6F8F6A;
+    --color-body: #232924;
+    --color-muted: #5E6860;
+    --color-stock: #2E7D4B;
+    --color-low-stock: #C98A1E;
+    --color-out-stock: #B8332A;
+    --color-gray-50: #FAF8F2;
+    --color-gray-100: #F4F1E8;
+    --color-gray-200: #E6E2D6;
+    --color-gray-300: #E6E2D6;
+    --color-gray-400: #7B857D;
+    --color-gray-500: #5E6860;
+    --color-gray-600: #5E6860;
+    --color-gray-700: #232924;
+    --color-gray-800: #1E3F2B;
+    --color-gray-900: #1E3F2B;
+    --color-gray-950: #142C1D;
+}
+
+html,
+body,
+#root {
+    min-height: 100%;
+}
+
+body {
+    background: #FAF8F2;
+    color: #232924;
+}
+
+h1,
+h2,
+h3 {
+    color: #1E3F2B;
 }
 
 .no-scrollbar::-webkit-scrollbar{
