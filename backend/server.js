@@ -17,7 +17,7 @@ const port = process.env.PORT || 4000;
 const frontend = process.env.FRONTEND_URL || "http://localhost:5173"
 await connectDB()
 await connectCloudinary()
-const allowedOrigins = [frontend, "http://localhost:5173", "https://greencart-sand.vercel.app"]
+const allowedOrigins = [frontend, "http://localhost:5173"]
 
 // Stripe verifies the signature against the raw request body.
 app.post('/stripe', express.raw({ type: 'application/json' }), stripeWebhooks);

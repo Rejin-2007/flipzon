@@ -11,7 +11,7 @@ function Footer() {
 
         {/* Copyright */}
         <p className="mt-4 text-center text-gray-700"> Copyright © 2025{" "}
-            <a href="#" className="underline hover:text-emerald-900"> GreenCart </a>
+            <a href="#" className="underline hover:text-emerald-900"> Flipzon </a>
             . All rights reserved.
         </p>
 

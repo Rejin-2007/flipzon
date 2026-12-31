@@ -12,7 +12,7 @@ const connectDB = async () => {
         }
 
         if (process.env.MONGODB_URI) {
-            await mongoose.connect(`${mongoUri}/greencart`);
+            await mongoose.connect(`${mongoUri}/flipzon`);
         } else {
             // Keep the existing project's MONGODB_URL and database selection working.
             await mongoose.connect(mongoUri, { dbName: "flipzon" });
