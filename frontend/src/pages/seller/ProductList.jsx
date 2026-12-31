@@ -105,7 +105,7 @@ function ProductList() {
                 <th scope="col" className="px-2 py-3 font-semibold md:px-4">Selling Price</th>
                 <th scope="col" className="px-2 py-3 font-semibold md:px-4">Stock Qty</th>
                 <th scope="col" className="px-2 py-3 font-semibold md:px-4">In Stock</th>
-                <th scope="col" className="px-2 py-3 font-semibold md:px-4">Action</th>
+                <th scope="col" className="px-2 py-3 font-semibold md:px-4">Action </th>
               </tr>
             </thead>
             <tbody className="text-sm text-gray-600">
