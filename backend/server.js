@@ -14,10 +14,9 @@ import { stripeWebhooks } from "./controllers/OrderController.js";
 
 const app = express();
 const port = process.env.PORT || 4000;
-const frontend = process.env.FRONTEND_URL || "https://flipzon-frontend.vercel.app/"
 await connectDB()
 await connectCloudinary()
-const allowedOrigins = [frontend, "https://flipzon-frontend.vercel.app/"]
+const allowedOrigins = ["http://localhost:5173", "https://flipzon-frontend.vercel.app"]
 
 // Stripe verifies the signature against the raw request body.
 app.post('/stripe', express.raw({ type: 'application/json' }), stripeWebhooks);
