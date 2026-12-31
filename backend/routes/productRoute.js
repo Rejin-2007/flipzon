@@ -1,13 +1,14 @@
-import express from 'express'
+import express from 'express';
+import { addProduct, productList, productById, changeStock, deleteProduct } from '../controllers/productController.js';
 import { upload } from '../configs/multer.js';
 import authSeller from '../middleware/authSeller.js';
-import { addProduct, ChangeStock, productById, productList } from '../controllers/productController.js';
 
 const productRouter = express.Router();
 
-productRouter.post('/add', upload.array(["images"]), authSeller, addProduct)
-productRouter.get('/list', productList)
-productRouter.get('/id', productById)
-productRouter.post('/stock', authSeller, ChangeStock)
+productRouter.post('/add', upload.array(["images"]), authSeller, addProduct);
+productRouter.get('/list', productList);
+productRouter.get('/id', productById);
+productRouter.post('/stock', authSeller, changeStock);
+productRouter.delete('/delete', authSeller, deleteProduct);
 
 export default productRouter;

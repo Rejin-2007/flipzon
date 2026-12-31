@@ -1,20 +1,26 @@
-import mongoose from "mongoose";
-import "dotenv/config";
+import mongoose from 'mongoose';
+
 
 const connectDB = async () => {
-    try {
-        mongoose.connection.on("connected", () => {
-            console.log("MongoDB Connected:", mongoose.connection.name);
+    try{
+        mongoose.connection.on('connected', () => {
+            console.log('Database Connected')
         });
+        const mongoUri = process.env.MONGODB_URI || process.env.MONGODB_URL;
+        if (!mongoUri) {
+            throw new Error("Set MONGODB_URI or MONGODB_URL in the backend environment.");
+        }
 
-        await mongoose.connect(process.env.MONGODB_URL, {
-            dbName: "flipzon"
-        });
-
-    } catch (error) {
-        console.error("MongoDB Connection Error:", error.message);
-        process.exit(1);
+        if (process.env.MONGODB_URI) {
+            await mongoose.connect(`${mongoUri}/greencart`);
+        } else {
+            // Keep the existing project's MONGODB_URL and database selection working.
+            await mongoose.connect(mongoUri, { dbName: "flipzon" });
+        }
     }
-};
+    catch(error){
+        console.error(error.message);
+    }
+}
 
 export default connectDB;

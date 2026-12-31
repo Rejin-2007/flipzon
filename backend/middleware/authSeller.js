@@ -1,30 +1,48 @@
-import jwt from 'jsonwebtoken'
+
+import jwt from "jsonwebtoken";
 
 const authSeller = async (req, res, next) => {
-    const { sellerToken } = req.cookies;
-    if (!sellerToken) {
-        return res.json({ sucess: false, message: "Not Authorized" })
-    }
     try {
-        const tokenDecode = jwt.verify(sellerToken, process.env.JWT_SECRET);
-        if (tokenDecode.email === process.env.SELLER_EMAIL) {
-            next()
-        } else {
-            res.cookie("token", token, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === "production",
-            sameSite: process.env.NODE_ENV === "production" ? "none" : "strict",
-            maxAge: 7 * 24 * 60 * 60 * 1000
-        });
+        const sellerToken = req.cookies?.sellerToken;
+
+        if (!sellerToken) {
+            return res.status(401).json({
+                success: false,
+                message: "Not Authorized. Please Login."
+            });
         }
 
+        if (!process.env.JWT_SECRET || !process.env.SELLER_EMAIL) {
+            console.error("Seller authentication environment is incomplete.");
+            return res.status(500).json({
+                success: false,
+                message: "Seller authentication is not configured."
+            });
+        }
+
+        const tokenDecode = jwt.verify(
+            sellerToken,
+            process.env.JWT_SECRET
+        );
+
+        const tokenEmail = typeof tokenDecode.email === "string"
+            ? tokenDecode.email.trim().toLowerCase()
+            : "";
+        if (tokenEmail !== process.env.SELLER_EMAIL.trim().toLowerCase()) {
+            return res.status(401).json({
+                success: false,
+                message: "Invalid Seller Token"
+            });
+        }
+
+        next();
 
     } catch (error) {
         return res.status(401).json({
             success: false,
-            message: error.message
+            message: "Invalid or Expired Token"
         });
     }
-}
+};
 
-export default authSeller
+export default authSeller;

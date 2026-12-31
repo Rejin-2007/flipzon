@@ -1,31 +1,22 @@
-import jwt from "jsonwebtoken";
+import jwt from 'jsonwebtoken';
 
-const authUser = (req, res, next) => {
-    const token = req.cookies?.token;
 
-    if (!token) {
-        return res.status(401).json({
-            success: false,
-            message: "Not Authorized"
-        });
+const authUser = async (req, res, next) => {
+    const { userToken } = req.cookies || {};
+    if (!userToken) {
+        return res.status(401).json({ success: false, message: "Not Authorized" });
     }
-
     try {
-        const tokenDecode = jwt.verify(
-            token,
-            process.env.JWT_SECRET
-        );
-
-        req.user = { id: tokenDecode.id };
-
+        const tokenDecode = jwt.verify(userToken, process.env.JWT_SECRET);
+        if(tokenDecode.id){
+            req.userId = tokenDecode.id;
+        }else{
+            return res.status(401).json({ success: false, message: "Not Authorized" });
+        }
         next();
-
-    } catch (error) {
-        return res.status(401).json({
-            success: false,
-            message: "Invalid or expired token"
-        });
+    } catch {
+        return res.status(401).json({ success: false, message: "Invalid or expired token" });
     }
-};
+}
 
 export default authUser;

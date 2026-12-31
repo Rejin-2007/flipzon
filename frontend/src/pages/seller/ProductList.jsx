@@ -1,48 +1,133 @@
-import React from 'react'
-import { useAppContext } from '../../context/AppContext'
+import React, { useState } from "react";
+import { useAppContext } from "../../context/AppContext";
+import { toast } from "react-hot-toast";
 
-const ProductList = () => {
-    const { products, currency } = useAppContext()
-    return (
-        <div className="flex-1 py-10 flex flex-col justify-between">
-            <div className="w-full md:p-10 p-4">
-                <h2 className="pb-4 text-lg font-medium">All Products</h2>
-                <div className="flex flex-col items-center max-w-4xl w-full overflow-hidden rounded-md bg-white border border-gray-500/20">
-                    <table className="md:table-auto table-fixed w-full overflow-hidden">
-                        <thead className="text-gray-900 text-sm text-left">
-                            <tr>
-                                <th className="px-4 py-3 font-semibold truncate">Product</th>
-                                <th className="px-4 py-3 font-semibold truncate">Category</th>
-                                <th className="px-4 py-3 font-semibold truncate hidden md:block">Selling Price</th>
-                                <th className="px-4 py-3 font-semibold truncate">In Stock</th>
-                            </tr>
-                        </thead>
-                        <tbody className="text-sm text-gray-500">
-                            {products.map((product, index) => (
-                                <tr key={index} className="border-t border-gray-500/20">
-                                    <td className="md:px-4 pl-2 md:pl-4 py-3 flex items-center space-x-3 truncate">
-                                        <div className="border border-gray-300 rounded overflow-hidden">
-                                            <img src={product.image[0]} alt="Product" className="w-16" />
-                                        </div>
-                                        <span className="truncate max-sm:hidden w-full">{product.name}</span>
-                                    </td>
-                                    <td className="px-4 py-3">{product.category}</td>
-                                    <td className="px-4 py-3 max-sm:hidden">{currency}{product.offerPrice}</td>
-                                    <td className="px-4 py-3">
-                                        <label className="relative inline-flex items-center cursor-pointer text-gray-900 gap-3">
-                                            <input type="checkbox" className="sr-only peer"  />
-                                            <div className="w-12 h-7 bg-slate-300 rounded-full peer peer-checked:bg-blue-600 transition-colors duration-200"></div>
-                                            <span className="dot absolute left-1 top-1 w-5 h-5 bg-white rounded-full transition-transform duration-200 ease-in-out peer-checked:translate-x-5"></span>
-                                        </label>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+function ProductList() {
+  const { products, currency, axios, fetchProducts } = useAppContext();
+  const [updatingProducts, setUpdatingProducts] = useState({});
+  const [deletingProducts, setDeletingProducts] = useState({});
+
+  const handleStockChange = async (product, inStock) => {
+    setUpdatingProducts((current) => ({ ...current, [product._id]: true }));
+    try {
+      const { data } = await axios.post("/api/product/stock", {
+        id: product._id,
+        inStock,
+      });
+
+      if (!data.success) {
+        toast.error(data.message || "Unable to update product availability");
+        return;
+      }
+
+      toast.success(inStock ? "Product marked in stock" : "Product marked out of stock");
+      await fetchProducts();
+    } catch (error) {
+      toast.error(error.response?.data?.message || error.message || "Unable to update stock");
+    } finally {
+      setUpdatingProducts((current) => ({ ...current, [product._id]: false }));
+    }
+  };
+
+  const handleDelete = async (product) => {
+    if (!window.confirm(`Delete “${product.name}”? This cannot be undone.`)) return;
+    setDeletingProducts((current) => ({ ...current, [product._id]: true }));
+    try {
+      const { data } = await axios.delete("/api/product/delete", { data: { id: product._id } });
+      if (!data.success) {
+        toast.error(data.message || "Unable to delete product");
+        return;
+      }
+      toast.success("Product deleted");
+      await fetchProducts();
+    } catch (error) {
+      toast.error(error.response?.data?.message || error.message || "Unable to delete product");
+    } finally {
+      setDeletingProducts((current) => ({ ...current, [product._id]: false }));
+    }
+  };
+
+  return (
+    <main className="seller-product-list no-scrollbar flex-1 h-[95vh] overflow-y-auto">
+      <section className="w-full p-4 md:p-10">
+        <h1 className="mb-4 text-lg font-medium text-gray-900">All Products</h1>
+        <div className="w-full max-w-4xl overflow-hidden rounded-lg border border-gray-200 bg-white">
+          <table className="w-full table-fixed border-collapse text-left">
+            <colgroup>
+              <col className="w-[42%]" />
+              <col className="w-[19%]" />
+              <col className="w-[17%]" />
+              <col className="w-[12%]" />
+              <col className="w-[10%]" />
+            </colgroup>
+            <thead className="text-sm text-gray-900">
+              <tr className="border-b border-gray-200">
+                <th scope="col" className="px-3 py-3 font-semibold md:px-4">Product</th>
+                <th scope="col" className="px-2 py-3 font-semibold md:px-4">Category</th>
+                <th scope="col" className="px-2 py-3 font-semibold md:px-4">Selling Price</th>
+                <th scope="col" className="px-2 py-3 font-semibold md:px-4">In Stock</th>
+                <th scope="col" className="px-2 py-3 font-semibold md:px-4">Action</th>
+              </tr>
+            </thead>
+            <tbody className="text-sm text-gray-600">
+              {products.map((product) => {
+                const inStock = Boolean(product.inStock);
+                const isUpdating = Boolean(updatingProducts[product._id]);
+
+                return (
+                  <tr key={product._id} className="h-[81px] border-b border-gray-200 last:border-b-0">
+                    <td className="px-3 py-2 md:px-4">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex h-[61px] w-[60px] shrink-0 items-center justify-center overflow-hidden rounded border border-gray-300 bg-white">
+                          {product.images?.[0] ? (
+                            <img src={product.images[0]} alt={product.name} className="h-full w-full object-contain p-1" />
+                          ) : (
+                            <span className="text-xs text-gray-400">No image</span>
+                          )}
+                        </div>
+                        <span className="min-w-0 truncate">{product.name}</span>
+                      </div>
+                    </td>
+                    <td className="truncate px-2 py-3 md:px-4">{product.category}</td>
+                    <td className="px-2 py-3 md:px-4">{currency}{product.offerPrice}</td>
+                    <td className="px-2 py-3 md:px-4">
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={inStock}
+                        aria-label={`Mark ${product.name} ${inStock ? "out of stock" : "in stock"}`}
+                        disabled={isUpdating}
+                        onClick={() => handleStockChange(product, !inStock)}
+                        className={`relative inline-flex h-6 w-[42px] shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60 ${inStock ? "bg-primary" : "bg-slate-300"}`}
+                      >
+                        <span className={`inline-block h-[18px] w-[18px] rounded-full bg-white shadow-sm transition-transform ${inStock ? "translate-x-[21px]" : "translate-x-[3px]"}`} />
+                      </button>
+                    </td>
+                    <td className="px-2 py-3 md:px-4">
+                      <button
+                        type="button"
+                        disabled={Boolean(deletingProducts[product._id])}
+                        onClick={() => handleDelete(product)}
+                        className="rounded px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50 md:text-sm"
+                        aria-label={`Delete ${product.name}`}
+                      >
+                        {deletingProducts[product._id] ? "Deleting…" : "Delete"}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+              {products.length === 0 && (
+                <tr>
+                  <td colSpan="5" className="px-4 py-10 text-center text-gray-500">No products found.</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
-    )
+      </section>
+    </main>
+  );
 }
 
-export default ProductList
+export default ProductList;

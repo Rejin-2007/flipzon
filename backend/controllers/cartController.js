@@ -1,18 +1,14 @@
-import User from "../models/user.js"
+import User from '../models/user.js';
 
-
-//Update User CartData : /api/cart/update
+// Update User CartData : /api/cart/update
 export const updateCart = async (req, res) => {
     try {
-        const { userId, cartItems } = req.body
-        await User.findByIdAndUpdate(userId, { cartItems })
-        res.json({ sucess: true, message: "Cart Updated" })
+        const { cartItems } = req.body;
+        const userId = req.userId;
+        await User.findByIdAndUpdate(userId, {cartItems});
+        res.json({success: true, message: "Cart Updated"});
     } catch (error) {
-        console.error("Logout Error:", error);
-
-        return res.json({
-            success: false,
-            message: error.message
-        });
+        console.log(error.message);
+        res.json({success: false, message: error.message});
     }
 }

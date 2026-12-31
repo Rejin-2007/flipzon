@@ -1,400 +1,215 @@
-
-import { useState } from "react";
-import { useAppContext } from "../context/AppContext";
-import { assets, dummyAddress } from "../assets/assets";
+import { useEffect, useMemo, useState } from "react";
+import { useAppContext } from '../context/AppContext.jsx';
+import { assets } from "../assets/assets.js";
+import toast from "react-hot-toast";
 
 const Cart = () => {
-    const {
-        products,
-        currency,
-        cartItems,
-        removeFromCart,
-        updateCartItem,
-        navigate,
-    } = useAppContext();
+    const { products, currency, cartItems, setCartItems, removeCartItem, getCartCount, updateCartItem,
+        navigate, getCartAmount, axios, user } = useAppContext();
 
+    const [ addresses, setAddresses] = useState([]);
     const [showAddress, setShowAddress] = useState(false);
+    const [ selectedAddress, setSelectedAddress] = useState(null);
+    const [ paymentOption, setPaymentOption] = useState("COD");
 
-    const [selectedAddress, setSelectedAddress] = useState(
-        dummyAddress?.[0] || null
-    );
-
-    const [paymentOption, setPaymentOption] = useState("COD");
-
-    // Currency symbol
-    const currencySymbol =
-        typeof currency === "string" ? currency : "₹";
-
-    // Prepare cart products
-    const cartArray = Object.entries(cartItems || {})
-        .map(([id, quantity]) => {
-            const product = products?.find(
-                (item) => item._id === id
-            );
-
-            if (!product || Number(quantity) <= 0) return null;
-
-            return {
-                ...product,
-                quantity: Number(quantity),
-            };
-        })
-        .filter(Boolean);
-
-    // Calculate total quantity
-    const cartCount = cartArray.reduce(
-        (sum, product) => sum + product.quantity,
-        0
-    );
-
-    // Calculate subtotal
-    const total = cartArray.reduce(
-        (sum, product) =>
-            sum +
-            Number(product.offerPrice || 0) * product.quantity,
-        0
-    );
-
-    // Tax calculation (2%)
-    const tax = total * 0.02;
-
-    // Final amount
-    const finalTotal = total + tax;
-
-    // Handle order
     const placeOrder = async () => {
-        if (cartArray.length === 0) {
-            alert("Your cart is empty.");
-            return;
+        try {
+            if(!selectedAddress){
+                return toast.error("Please select an address");
+            }
+            // Place order with COD
+            if(paymentOption === 'COD'){
+                const { data } = await axios.post('/api/order/cod', {
+                    items: cartArray.map(item => ({product: item._id, quantity: item.cartQuantity})),
+                    address: selectedAddress._id
+                });
+                if(data.success){
+                    toast.success(data.message);
+                    setCartItems({});
+                    navigate('/my-orders');
+                }else{
+                    toast.error(data.message);
+                }
+            }
+            // Place order with Stripe
+            else{
+                const { data } = await axios.post('/api/order/stripe', {
+                    items: cartArray.map(item => ({product: item._id, quantity: item.cartQuantity})),
+                    address: selectedAddress._id
+                });
+                if(data.success){
+                    setCartItems({});
+                    window.location.replace(data.url);
+                }else{
+                    toast.error(data.message);
+                }
+            }
+        } catch (error) {
+            toast.error(error.message);
         }
+    }
 
-        if (!selectedAddress) {
-            alert("Please select a delivery address.");
-            return;
+    const cartArray = useMemo(() => Object.entries(cartItems || {}).flatMap(([id, cartQuantity]) => {
+        const product = products.find((item) => item._id === id);
+        // Keep catalog stock separate from the quantity selected in the cart.
+        return product ? [{ ...product, cartQuantity }] : [];
+    }), [products, cartItems]);
+
+    const getUserAddress = async () => {
+        try {
+            const { data } = await axios.get('/api/address/get');
+            if(data.success){
+                setAddresses(data.addresses);
+                if(data.addresses.length > 0){
+                    setSelectedAddress(data.addresses[0]);
+                }
+            }
+        } catch (error) {
+            toast.error(error.message);
         }
+    }
 
-        const orderDetails = {
-            products: cartArray,
-            address: selectedAddress,
-            paymentOption,
-            subtotal: total,
-            tax,
-            total: finalTotal,
-        };
+    useEffect(() => {
+        if(user){
+            getUserAddress();
+        }
+    }, [user]);
 
-        // Connect your order API here
-        console.log("Order Details:", orderDetails);
-    };
+    if (!products.length || !cartItems) return null;
 
-    if (!products || !cartItems) return null;
+    if (cartArray.length === 0) {
+        return (
+            <main className="flex min-h-[calc(100vh-150px)] w-full items-center justify-center py-12">
+                <section className="mx-auto flex max-w-md flex-col items-center px-6 text-center">
+                    <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-primary/10">
+                        <img src={assets.cart_icon} alt="" className="h-11 w-11 opacity-70" />
+                    </div>
+                    <h1 className="text-2xl font-semibold text-gray-800 md:text-3xl">Your cart is empty</h1>
+                    <p className="mt-3 max-w-sm text-sm leading-6 text-gray-500 md:text-base">
+                        Looks like you haven’t added anything yet. Browse our products and find something you’ll love.
+                    </p>
+                    <button
+                        type="button"
+                        onClick={() => { navigate("/products"); scrollTo(0, 0); }}
+                        className="mt-7 rounded-md bg-primary px-7 py-3 font-medium text-white transition hover:bg-primary-dull focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                    >
+                        Continue Shopping
+                    </button>
+                </section>
+            </main>
+        );
+    }
 
     return (
-        <div className="flex flex-col md:flex-row mt-12 gap-10">
-
-            {/* CART SECTION */}
-            <div className="flex-1 max-w-4xl">
-
-                <h1 className="text-2xl md:text-3xl font-semibold mb-7">
-                    Shopping Cart{" "}
-                    <span className="text-sm font-medium text-indigo-500">
-                        {cartCount} Items
-                    </span>
+        <div className="flex flex-col md:flex-row mt-12">
+            <div className='flex-1 max-w-4xl'>
+                <h1 className="text-3xl font-medium mb-6">
+                    Shopping Cart <span className="text-sm text-primary-dull">{getCartCount()} Items</span>
                 </h1>
 
-                {/* Table Heading */}
-                <div className="grid grid-cols-[2fr_1fr_1fr] text-gray-500 text-sm md:text-base font-medium pb-4 border-b border-gray-200">
-                    <p>Product Details</p>
+                <div className="grid grid-cols-[2fr_1fr_1fr] text-gray-500 text-base font-medium pb-3">
+                    <p className="text-left">Product Details</p>
                     <p className="text-center">Subtotal</p>
                     <p className="text-center">Action</p>
                 </div>
 
-                {/* Cart Products */}
-                {cartArray.length > 0 ? (
-                    cartArray.map((product) => (
-                        <div
-                            key={product._id}
-                            className="grid grid-cols-[2fr_1fr_1fr] items-center text-gray-600 text-sm md:text-base py-5 border-b border-gray-100"
-                        >
-
-                            {/* Product Details */}
-                            <div className="flex items-center gap-3 md:gap-5">
-
-                                <div
-                                    onClick={() => {
-                                        navigate(
-                                            `/products/${product.category?.toLowerCase()}/${product._id}`
-                                        );
-                                        window.scrollTo(0, 0);
-                                    }}
-                                    className="cursor-pointer w-16 h-16 md:w-24 md:h-24 flex-shrink-0 flex items-center justify-center border border-gray-200 rounded-lg overflow-hidden"
-                                >
-                                    <img
-                                        src={product.image?.[0]}
-                                        alt={product.name}
-                                        className="w-full h-full object-cover"
-                                    />
-                                </div>
-
-                                <div className="min-w-0">
-                                    <p className="font-semibold text-gray-800 truncate">
-                                        {product.name}
-                                    </p>
-
-                                    <p className="text-xs md:text-sm text-gray-500 mt-1">
-                                        Weight: {product.weight || "N/A"}
-                                    </p>
-
-                                    <div className="flex items-center gap-2 mt-2">
-                                        <span className="text-xs text-gray-500">
-                                            Qty:
-                                        </span>
-
-                                        <select
-                                            value={product.quantity}
-                                            onChange={(e) =>
-                                                updateCartItem(
-                                                    product._id,
-                                                    Number(e.target.value)
-                                                )
-                                            }
-                                            className="border border-gray-300 rounded px-2 py-1 text-sm outline-none bg-white"
-                                        >
-                                            {Array.from(
-                                                {
-                                                    length: Math.max(
-                                                        9,
-                                                        product.quantity
-                                                    ),
-                                                },
-                                                (_, index) => (
-                                                    <option
-                                                        key={index + 1}
-                                                        value={index + 1}
-                                                    >
-                                                        {index + 1}
-                                                    </option>
-                                                )
-                                            )}
+                {cartArray.map((product, index) => (
+                    <div key={index} className="grid grid-cols-[2fr_1fr_1fr] text-gray-500 items-center text-sm md:text-base font-medium pt-3">
+                        <div className="flex items-center md:gap-6 gap-3">
+                            <div onClick={() => { navigate(`/products/${product.category.toLowerCase()}/${product._id}`); scrollTo(0,0)}}
+                                 className="cursor-pointer w-24 h-24 flex items-center justify-center border border-gray-300 rounded overflow-hidden">
+                                <img className="max-w-full h-full object-cover" src={product.images[0]} alt={product.name} />
+                            </div>
+                            <div>
+                                <p className="hidden md:block font-semibold">{product.name}</p>
+                                <div className="font-normal text-gray-500/70">
+                                    <p>Weight: <span>{product.weight || "N/A"}</span></p>
+                                    <div className='flex items-center'>
+                                        <p>Qty:</p>
+                                        <select onChange={e => updateCartItem(product._id, Number(e.target.value))}
+                                             value={cartItems[product._id]} className='outline-none'>
+                                            {Array(cartItems[product._id] > 9 ? cartItems[product._id] : 9).fill('').map((_, index) => (
+                                                <option key={index} value={index + 1}>{index + 1}</option>
+                                            ))}
                                         </select>
                                     </div>
                                 </div>
                             </div>
-
-                            {/* Product Subtotal */}
-                            <p className="text-center font-medium text-gray-700">
-                                {currencySymbol}
-                                {(
-                                    Number(product.offerPrice || 0) *
-                                    product.quantity
-                                ).toFixed(2)}
-                            </p>
-
-                            {/* Remove Product */}
-                            <button
-                                onClick={() =>
-                                    removeFromCart(product._id)
-                                }
-                                className="mx-auto cursor-pointer hover:opacity-70 transition"
-                                title="Remove product"
-                            >
-                                <img
-                                    src={assets.remove_icon}
-                                    alt="Remove"
-                                    className="w-6 h-6"
-                                />
-                            </button>
                         </div>
-                    ))
-                ) : (
-                    <div className="py-16 text-center">
-                        <p className="text-gray-500 mb-4">
-                            Your shopping cart is empty.
-                        </p>
-
-                        <button
-                            onClick={() => {
-                                navigate("/products");
-                                window.scrollTo(0, 0);
-                            }}
-                            className="bg-indigo-500 text-white px-6 py-2 rounded hover:bg-indigo-600 transition"
-                        >
-                            Start Shopping
+                        <p className="text-center">{currency}{product.offerPrice * product.cartQuantity}</p>
+                        <button onClick={() => removeCartItem(product._id)} className="cursor-pointer mx-auto" aria-label={`Remove ${product.name} from cart`}>
+                            <img src={assets.remove_icon} alt="remove icon" className="inline-block w-6 h-6" />
                         </button>
-                    </div>
+                    </div>)
                 )}
 
-                {/* Continue Shopping */}
-                {cartArray.length > 0 && (
-                    <button
-                        onClick={() => {
-                            navigate("/products");
-                            window.scrollTo(0, 0);
-                        }}
-                        className="group flex items-center mt-8 gap-2 text-indigo-500 font-medium cursor-pointer"
-                    >
-                        <img
-                            src={assets.arrow_right_icon_colored}
-                            alt="Arrow"
-                            className="rotate-180 group-hover:-translate-x-1 transition"
-                        />
-                        Continue Shopping
-                    </button>
-                )}
+                <button onClick={() => { navigate("/products"); scrollTo(0,0);}} className="group cursor-pointer flex items-center mt-8 gap-2 text-primary-dull font-medium">
+                    <img src={assets.arrow_right_icon_colored} className="group-hover:-translate-x-1 transition" alt="arrow icon" />
+                    Continue Shopping
+                </button>
+
             </div>
 
-            {/* ORDER SUMMARY */}
-            <div className="w-full md:max-w-[360px] h-fit bg-gray-50 p-5 md:p-6 border border-gray-200 rounded-lg">
+            {cartArray.length > 0 && <div className="max-w-[360px] w-full bg-gray-100/40 p-5 max-md:mt-16 border border-gray-300/70">
+                <h2 className="text-xl md:text-xl font-medium">Order Summary</h2>
+                <hr className="border-gray-300 my-5" />
 
-                <h2 className="text-xl font-semibold text-gray-800">
-                    Order Summary
-                </h2>
-
-                <hr className="border-gray-200 my-5" />
-
-                {/* DELIVERY ADDRESS */}
                 <div className="mb-6">
-
-                    <p className="text-sm font-semibold uppercase text-gray-700">
-                        Delivery Address
-                    </p>
-
-                    <div className="relative flex justify-between items-start mt-3 gap-3">
-
-                        <p className="text-sm text-gray-500 leading-relaxed">
-                            {selectedAddress
-                                ? `${selectedAddress.street}, ${selectedAddress.city}, ${selectedAddress.state}, ${selectedAddress.country}`
-                                : "No address found"}
+                    <p className="text-sm font-medium uppercase">Delivery Address</p>
+                    <div className="relative flex justify-between items-start mt-2">
+                        <p className="text-gray-500"> {selectedAddress ? `${selectedAddress.street},
+                            ${selectedAddress.city}, ${selectedAddress.state}, ${selectedAddress.country}`
+                             : "No address found" }
                         </p>
-
-                        <button
-                            onClick={() =>
-                                setShowAddress(!showAddress)
-                            }
-                            className="text-indigo-500 text-sm font-medium hover:underline cursor-pointer flex-shrink-0"
-                        >
+                        <button onClick={() => setShowAddress(!showAddress)} className="text-primary-dull hover:underline cursor-pointer">
                             Change
                         </button>
-
-                        {/* Address Dropdown */}
                         {showAddress && (
-                            <div className="absolute top-10 left-0 z-20 w-full bg-white border border-gray-200 rounded-md shadow-lg">
-
-                                {dummyAddress?.map(
-                                    (addressItem, index) => (
-                                        <div
-                                            key={
-                                                addressItem._id || index
-                                            }
-                                            onClick={() => {
-                                                setSelectedAddress(
-                                                    addressItem
-                                                );
-                                                setShowAddress(false);
-                                            }}
-                                            className="p-3 text-sm text-gray-600 hover:bg-gray-100 cursor-pointer"
-                                        >
-                                            {addressItem.street},{" "}
-                                            {addressItem.city},{" "}
-                                            {addressItem.state},{" "}
-                                            {addressItem.country}
-                                        </div>
-                                    )
-                                )}
-
-                                <div
-                                    onClick={() => {
-                                        navigate("/add-address");
-                                        window.scrollTo(0, 0);
-                                    }}
-                                    className="p-3 text-sm text-indigo-500 font-medium text-center border-t cursor-pointer hover:bg-indigo-50"
-                                >
-                                    + Add New Address
-                                </div>
+                            <div className="absolute top-12 py-1 bg-white border border-gray-300 text-sm w-full">
+                                {addresses.map((address, index) => (
+                                    <p onClick={() => {setSelectedAddress(address); setShowAddress(false)}}
+                                        className="text-gray-500 p-2 hover:bg-gray-100">
+                                        {address.street}, {address.city}, {address.state}, {address.country}.
+                                    </p>))}
+                                <p onClick={() => navigate("/add-address")} className="text-primary text-center cursor-pointer p-2 hover:bg-primary-dull">
+                                    Add address
+                                </p>
                             </div>
                         )}
                     </div>
 
-                    {/* PAYMENT METHOD */}
-                    <p className="text-sm font-semibold uppercase text-gray-700 mt-6">
-                        Payment Method
-                    </p>
+                    <p className="text-sm font-medium uppercase mt-6">Payment Method</p>
 
-                    <select
-                        value={paymentOption}
-                        onChange={(e) =>
-                            setPaymentOption(e.target.value)
-                        }
-                        className="w-full border border-gray-300 bg-white px-3 py-3 mt-3 rounded-md outline-none text-sm"
-                    >
-                        <option value="COD">
-                            Cash On Delivery
-                        </option>
-
-                        <option value="Online">
-                            Online Payment
-                        </option>
+                    <select onChange={e => setPaymentOption(e.target.value)} className="w-full border border-gray-300 bg-white px-3 py-2 mt-2 outline-none">
+                        <option value="COD">Cash On Delivery</option>
+                        <option value="Online">Online Payment</option>
                     </select>
                 </div>
 
-                <hr className="border-gray-200" />
+                <hr className="border-gray-300" />
 
-                {/* PRICE BREAKDOWN */}
-                <div className="text-gray-600 mt-5 space-y-4">
-
-                    <p className="flex justify-between text-sm">
-                        <span>Price ({cartArray.length} products)</span>
-
-                        <span className="font-medium text-gray-800">
-                            {currencySymbol}
-                            {total.toFixed(2)}
-                        </span>
+                <div className="text-gray-500 mt-4 space-y-2">
+                    <p className="flex justify-between">
+                        <span>Price</span><span>{currency}{getCartAmount()}</span>
                     </p>
-
-                    <p className="flex justify-between text-sm">
-                        <span>Shipping Fee</span>
-
-                        <span className="text-green-600 font-medium">
-                            Free
-                        </span>
+                    <p className="flex justify-between">
+                        <span>Shipping Fee</span><span className="text-green-600">Free</span>
                     </p>
-
-                    <p className="flex justify-between text-sm">
-                        <span>Tax (2%)</span>
-
-                        <span className="font-medium text-gray-800">
-                            {currencySymbol}
-                            {tax.toFixed(2)}
-                        </span>
+                    <p className="flex justify-between">
+                        <span>Tax (2%)</span><span>{currency}{getCartAmount() * 2 / 100}</span>
                     </p>
-
-                    <hr className="border-gray-200" />
-
-                    {/* FINAL TOTAL */}
-                    <div className="flex justify-between items-center">
-                        <span className="text-base font-semibold text-gray-800">
-                            Total Amount
-                        </span>
-
-                        <span className="text-xl font-bold text-gray-900">
-                            {currencySymbol}
-                            {finalTotal.toFixed(2)}
-                        </span>
-                    </div>
+                    <p className="flex justify-between text-lg font-medium mt-3">
+                        <span>Total Amount:</span>
+                        <span>{currency}{getCartAmount() + getCartAmount() * 2 / 100}</span>
+                    </p>
                 </div>
 
-                {/* PLACE ORDER */}
-                <button
-                    onClick={placeOrder}
-                    disabled={cartArray.length === 0}
-                    className="w-full py-3 mt-7 cursor-pointer bg-indigo-500 text-white font-semibold rounded-md hover:bg-indigo-600 transition disabled:bg-gray-300 disabled:cursor-not-allowed"
-                >
-                    {paymentOption === "COD"
-                        ? "Place Order"
-                        : "Proceed To Checkout"}
+                <button onClick={placeOrder} className="w-full py-3 mt-6 cursor-pointer bg-primary text-white font-medium hover:bg-primary-dull transition">
+                    {paymentOption === "COD" ? "Place Order" : "Proceed to Checkout" }
                 </button>
-            </div>
+            </div>}
         </div>
     );
-};
+}
 
 export default Cart;

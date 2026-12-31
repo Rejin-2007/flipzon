@@ -10,13 +10,17 @@ import productRouter from "./routes/productRoute.js";
 import cartRouter from "./routes/cartRoute.js";
 import addressRouter from "./routes/addressRoute.js";
 import orderRouter from "./routes/orderRoute.js";
+import { stripeWebhooks } from "./controllers/OrderController.js";
 
 const app = express();
 const port = process.env.PORT || 4000;
-const frontend = "http://localhost:5173"
+const frontend = process.env.FRONTEND_URL || "http://localhost:5173"
 await connectDB()
 await connectCloudinary()
-const allowedOrigins = [frontend]
+const allowedOrigins = [frontend, "http://localhost:5173", "https://greencart-sand.vercel.app"]
+
+// Stripe verifies the signature against the raw request body.
+app.post('/stripe', express.raw({ type: 'application/json' }), stripeWebhooks);
 
 //Middleware Configuration
 
