@@ -16,7 +16,11 @@ function Login() {
         e.preventDefault();
         const { data } = await axios.post(`/api/user/${state}`,  {name, email, password});
         if(data.success){
-          if (data.token) window.localStorage.setItem("userToken", data.token);
+          if (!data.token) {
+            toast.error('The backend deployment is missing the token-auth update. Deploy the latest backend, then try again.');
+            return;
+          }
+          window.localStorage.setItem("userToken", data.token);
           await fetchUser();
           setShowUserLogin(false);
         }

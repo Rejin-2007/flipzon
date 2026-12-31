@@ -20,11 +20,15 @@ const SellerLogin = () => {
                 return;
             }
 
-            if (data.token) window.localStorage.setItem("sellerToken", data.token);
+            if (!data.token) {
+                toast.error('The backend deployment is missing the token-auth update. Deploy the latest backend, then try again.');
+                return;
+            }
+            window.localStorage.setItem("sellerToken", data.token);
             setIsSeller(true);
             navigate('/seller', { replace: true });
         } catch (error) {
-            toast.error(error.response?.data?.message || 'Unable to connect to the seller service.');
+            toast.error(error.response?.data?.message || error.message || 'Unable to connect to the seller service.');
         }
     }
 
