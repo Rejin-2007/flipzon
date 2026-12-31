@@ -3,7 +3,11 @@ import jwt from "jsonwebtoken";
 
 const authSeller = async (req, res, next) => {
     try {
-        const sellerToken = req.cookies?.sellerToken;
+        const authorization = req.headers.authorization;
+        const bearerToken = authorization?.startsWith("Bearer ")
+            ? authorization.slice(7)
+            : null;
+        const sellerToken = req.cookies?.sellerToken || bearerToken;
 
         if (!sellerToken) {
             return res.status(401).json({

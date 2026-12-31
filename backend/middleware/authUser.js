@@ -2,7 +2,11 @@ import jwt from 'jsonwebtoken';
 
 
 const authUser = async (req, res, next) => {
-    const { userToken } = req.cookies || {};
+    const authorization = req.headers.authorization;
+    const bearerToken = authorization?.startsWith("Bearer ")
+        ? authorization.slice(7)
+        : null;
+    const userToken = req.cookies?.userToken || bearerToken;
     if (!userToken) {
         return res.status(401).json({ success: false, message: "Not Authorized" });
     }

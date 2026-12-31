@@ -10,7 +10,7 @@ const InputField = ({ type, placeholder, name, handleChange, address}) => (
 );
 
 function AddAddress() {
-    const { axios, user, userAuthLoading, navigate} = useAppContext();
+    const { axios, user, userAuthLoading, navigate, setShowUserLogin } = useAppContext();
 
     const [address, setAddress] = useState({
         firstName: '',
@@ -34,6 +34,11 @@ function AddAddress() {
 
     const onSubmitHandler = async (e) => {
         e.preventDefault();
+        if (!user) {
+            setShowUserLogin(true);
+            toast.error("Please log in to save your address");
+            return;
+        }
         try {
             const { data } = await axios.post('/api/address/add', { address });
             if(data.success){
@@ -50,9 +55,9 @@ function AddAddress() {
 
     useEffect(() => {
         if(!userAuthLoading && !user){
-            navigate('/cart');
+            setShowUserLogin(true);
         }
-    }, [user, userAuthLoading, navigate]);
+    }, [user, userAuthLoading, setShowUserLogin]);
 
   return (
     <div className='mt-12 pb-12'>

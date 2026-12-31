@@ -19,6 +19,7 @@ const SellerLayout = () => {
         try {
             const { data } = await axios.get("/api/seller/logout");
             if (!data.success) throw new Error(data.message || "Logout failed.");
+            window.localStorage.removeItem("sellerToken");
             setIsSeller(false);
             navigate("/seller", { replace: true });
             toast.success("Logged out successfully.");

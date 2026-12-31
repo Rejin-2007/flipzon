@@ -20,6 +20,7 @@ const SellerLogin = () => {
                 return;
             }
 
+            if (data.token) window.localStorage.setItem("sellerToken", data.token);
             setIsSeller(true);
             navigate('/seller', { replace: true });
         } catch (error) {

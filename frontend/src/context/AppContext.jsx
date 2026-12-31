@@ -5,6 +5,16 @@ import axios from 'axios';
 
 axios.defaults.withCredentials = true;
 axios.defaults.baseURL = import.meta.env.VITE_BACKEND_URL || "";
+axios.interceptors.request.use((config) => {
+    if (typeof window !== "undefined") {
+        const isSellerRequest = config.url?.startsWith("/api/seller") || config.url?.startsWith("/api/product");
+        const token = window.localStorage.getItem(isSellerRequest ? "sellerToken" : "userToken");
+        if (token) {
+            config.headers.Authorization = `Bearer ${token}`;
+        }
+    }
+    return config;
+});
 
 export const AppContext = createContext();
 

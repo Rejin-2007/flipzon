@@ -12,7 +12,8 @@ const connectDB = async () => {
         }
 
         if (process.env.MONGODB_URI) {
-            await mongoose.connect(`${mongoUri}/flipzon`);
+            // Keep the existing data store so current users can still sign in after the brand rename.
+            await mongoose.connect(`${mongoUri}/greencart`);
         } else {
             // Keep the existing project's MONGODB_URL and database selection working.
             await mongoose.connect(mongoUri, { dbName: "flipzon" });

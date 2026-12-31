@@ -4,7 +4,7 @@ import { FaUser, FaEnvelope, FaLock } from "react-icons/fa";
 import toast from "react-hot-toast";
 
 function Login() {
-  const { setShowUserLogin, setUser, axios, navigate, fetchUser } = useAppContext();
+  const { setShowUserLogin, axios, fetchUser } = useAppContext();
 
   const [state, setState] = React.useState("login");
   const [name, setName] = React.useState("");
@@ -16,7 +16,7 @@ function Login() {
         e.preventDefault();
         const { data } = await axios.post(`/api/user/${state}`,  {name, email, password});
         if(data.success){
-          navigate('/');
+          if (data.token) window.localStorage.setItem("userToken", data.token);
           await fetchUser();
           setShowUserLogin(false);
         }
